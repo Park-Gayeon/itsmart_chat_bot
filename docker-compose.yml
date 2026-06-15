@@ -1,0 +1,93 @@
+services:
+  # ─────────────────────────────────────
+  # Vector DB : Qdrant
+  # ─────────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: chatbot-qdrant
+    ports:
+      - "6333:6333" # 개발용. 실제 배포 시에는 내부 통신만 허용하도록 6333 포트 노출 제거 필요.
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # ─────────────────────────────────────
+  # LLM : Ollama
+  # ─────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: chatbot-ollama
+    ports:
+      - "11434:11434" # 개발용. 실제 배포 시에는 내부 통신만 허용하도록 11434 포트 노출 제거 필요.
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # ─────────────────────────────────────
+  # Backend : FastAPI
+  # ─────────────────────────────────────
+  fastapi:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chatbot-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - model_cache:/root/.cache/huggingface
+      - upload_data:/app/uploads
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - OLLAMA_HOST=ollama
+      - OLLAMA_PORT=11434
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - qdrant
+      - ollama
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 180s  # jina 모델 최초 다운로드 시간 확보.
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # ─────────────────────────────────────
+  # Frontend : Streamlit
+  # ─────────────────────────────────────
+  streamlit:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chatbot-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - FASTAPI_HOST=fastapi
+      - FASTAPI_PORT=8000
+    depends_on:
+      fastapi:
+        condition: service_healthy
+    networks:
+      - internal
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:          # Qdrant 벡터 DB 데이터 (필수)
+  ollama_data:          # Ollama LLM 모델 데이터 (필수)
+  model_cache:          # HuggingFace 임베딩 모델 캐시 (필수)
+  upload_data:          # 업로드된 소스코드 파일 (필수)
+
+networks:
+  internal:
+    driver: bridge

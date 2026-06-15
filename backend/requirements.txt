@@ -1,0 +1,26 @@
+﻿# API 서버
+fastapi==0.137.0
+uvicorn==0.49.0
+
+# 임베딩 모델
+sentence-transformers==3.0.1
+
+# 벡터 DB 클라이언트
+qdrant-client==1.18.0
+
+# Ollama 통신
+httpx==0.28.1
+
+# 파일 파싱
+# PyMuPDF==1.23.8     # PDF
+# python-docx==0.8.11 # DOCX
+# gitpython==3.1.40   # Git 저장소
+
+# 환경변수
+python-dotenv==1.0.0
+
+
+
+
+
+
